@@ -30,7 +30,7 @@ jobs:
           test -s app/signing/release.jks
       - name: Build signed release APK and AAB
         env:
-          KEYSTORE_FILE: app/signing/release.jks
+          KEYSTORE_FILE: signing/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
