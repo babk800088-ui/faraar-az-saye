@@ -20,7 +20,7 @@ button{font:inherit;color:#f5f8ff;border:1px solid #344968;background:#1a2942;bo
 footer{text-align:center;color:#667590;font-size:10px}
 </style></head>
 <body><main>
-<header><div><div class="brand">فرار از <span>سایه</span></div><div class="sub">کلید را پیدا کن؛ قبل از سایه فرار کن</div></div><div class="stats"><div class="stat"><small>مرحله</small><b id="level">۱</b></div><div class="stat"><small>رکورد</small><b id="best">۰</b></div></div></header>
+<header><div><div class="brand">فرار از <span>سایه</span></div><div class="sub">کلید را پیدا کن؛ قبل از سایه فرار کن</div></div><div class="stats"><div class="stat"><small>مرحله</small><b id="level">۱</b></div><div class="stat"><small>امتیاز</small><b id="score">۰</b></div><div class="stat"><small>رکورد</small><b id="best">۰</b></div></div></header>
 <div class="stage"><canvas id="game" width="750" height="550" aria-label="بازی فرار از سایه"></canvas><div class="overlay" id="overlay"><h2 id="ovTitle">آماده‌ای؟</h2><p id="ovText">در هزارتو حرکت کن، کلید طلایی را بردار و به در خروج برس. مراقب سایه باش؛ هر لحظه نزدیک‌تر می‌شود!</p><button class="primary" id="start">شروع بازی</button></div></div>
 <div class="toolbar"><button id="pause">Ⅱ توقف</button><button id="sound">♫ صدا: خاموش</button><button id="restart">↻ شروع مجدد</button></div>
 <div class="controls"><span class="empty"></span><button data-dir="up">▲</button><span class="empty"></span><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div>
@@ -37,8 +37,8 @@ const maps=[
 ];
 let map,player,shadow,key,exit,level=1,score=0,best=Number(localStorage.getItem('fzs_best')||0),running=false,paused=false,sound=false,lastMove=0,shadowTick=0,raf=0;
 $('best').textContent=best;
-function loadMap(){map=maps[(level-1)%maps.length].map(r=>r.split(''));for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(map[y][x]==='S'){player={x,y};map[y][x]='.'}if(map[y][x]==='E'){exit={x,y};map[y][x]='.'}}}
-let floors=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(map[y][x]==='.')floors.push({x,y});key=floors[Math.floor(floors.length*.62)]||{x:W-2,y:H-2};shadow={x:W-2,y:1};if(shadow.x===player.x&&shadow.y===player.y)shadow={x:W-2,y:H-2};$('level').textContent=fa(level);draw()}
+function loadMap(){map=maps[(level-1)%maps.length].map(r=>r.split(''));for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(map[y][x]==='S'){player={x,y};map[y][x]='.'}if(map[y][x]==='E'){exit={x,y};map[y][x]='.'}}
+let floors=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(map[y][x]==='.')floors.push({x,y});shadow={x:W-2,y:1};if(shadow.x===player.x&&shadow.y===player.y)shadow={x:W-2,y:H-2};floors=floors.filter(p=>!(p.x===player.x&&p.y===player.y)&&!(p.x===exit.x&&p.y===exit.y)&&!(p.x===shadow.x&&p.y===shadow.y));key=floors[Math.floor(floors.length*.62)]||{x:W-2,y:H-2};$('level').textContent=fa(level);$('score').textContent=fa(score);draw()}
 function fa(n){return String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d])}
 function draw(){ctx.clearRect(0,0,750,550);ctx.fillStyle='#0d1728';ctx.fillRect(0,0,750,550);
 for(let y=0;y<H;y++)for(let x=0;x<W;x++){let px=x*CW,py=y*CH;if(map[y][x]==='#'){ctx.fillStyle='#263954';ctx.fillRect(px+1,py+1,CW-2,CH-2);ctx.fillStyle='#314969';ctx.fillRect(px+5,py+5,CW-10,4)}else{ctx.fillStyle=(x+y)%2?'#111e31':'#142239';ctx.fillRect(px,py,CW,CH)}}
@@ -50,12 +50,12 @@ ctx.fillStyle='#54e5e8';ctx.beginPath();ctx.arc(player.x*CW+25,player.y*CH+25,14
 }
 function beep(freq=440){if(!sound)return;try{let a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=freq;g.gain.value=.035;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.08);o.onended=()=>a.close()}catch{}}
 function buzz(){if(navigator.vibrate)navigator.vibrate(25)}
-function move(dx,dy){if(!running||paused)return;let nx=player.x+dx,ny=player.y+dy;if(map[ny]?.[nx]&&map[ny][nx]!=='#'){player={x:nx,y:ny};beep(520);buzz();if(player.x===key.x&&player.y===key.y){key=null;score+=10;beep(820)}if(player.x===exit.x&&player.y===exit.y&&key===null){win();return}draw();}}
+function move(dx,dy){if(!running||paused)return;let nx=player.x+dx,ny=player.y+dy;if(map[ny]?.[nx]&&map[ny][nx]!=='#'){player={x:nx,y:ny};beep(520);buzz();if(key&&player.x===key.x&&player.y===key.y){key=null;score+=10;$('score').textContent=fa(score);beep(820)}if(player.x===exit.x&&player.y===exit.y&&key===null){win();return}draw();}}
 function chase(){let opts=[{x:shadow.x+1,y:shadow.y},{x:shadow.x-1,y:shadow.y},{x:shadow.x,y:shadow.y+1},{x:shadow.x,y:shadow.y-1}].filter(p=>map[p.y]?.[p.x]!==undefined&&map[p.y][p.x]!=='#');opts.sort((a,b)=>Math.abs(a.x-player.x)+Math.abs(a.y-player.y)-(Math.abs(b.x-player.x)+Math.abs(b.y-player.y)));if(opts.length)shadow=opts[0];if(shadow.x===player.x&&shadow.y===player.y)lose();draw()}
 function tick(t){if(!running||paused)return;if(t-shadowTick>720){shadowTick=t;chase()}raf=requestAnimationFrame(tick)}
 function start(){if(!map)loadMap();$('overlay').classList.add('hidden');running=true;paused=false;shadowTick=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
 function show(title,msg,button){$('ovTitle').textContent=title;$('ovText').textContent=msg;$('start').textContent=button;$('overlay').classList.remove('hidden')}
-function win(){running=false;score+=25;best=Math.max(best,score);localStorage.setItem('fzs_best',best);$('best').textContent=fa(best);show('مرحله با موفقیت!','از سایه فرار کردی. آماده مرحله بعدی هستی؟','مرحله بعد');$('start').onclick=()=>{level++;loadMap();start();$('start').onclick=start};beep(900)}
+function win(){running=false;score+=25;best=Math.max(best,score);localStorage.setItem('fzs_best',best);$('best').textContent=fa(best);$('score').textContent=fa(score);show('مرحله با موفقیت!','از سایه فرار کردی. آماده مرحله بعدی هستی؟','مرحله بعد');$('start').onclick=()=>{level++;loadMap();start();$('start').onclick=start};beep(900)}
 function lose(){running=false;show('سایه گرفتت!','این بار موفق نشدی. دوباره تلاش کن و مسیرت را بهتر انتخاب کن.','تلاش دوباره');$('start').onclick=()=>{level=1;score=0;loadMap();start();$('start').onclick=start};beep(130)}
 $('start').onclick=start;$('restart').onclick=()=>{level=1;score=0;loadMap();start();$('start').onclick=start};
 $('pause').onclick=()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ ادامه':'Ⅱ توقف';if(paused){cancelAnimationFrame(raf);show('توقف بازی','هر وقت آماده بودی ادامه بده.','ادامه');$('start').onclick=()=>{$('overlay').classList.add('hidden');paused=false;$('pause').textContent='Ⅱ توقف';raf=requestAnimationFrame(tick)}}else{$('overlay').classList.add('hidden');raf=requestAnimationFrame(tick)}};
