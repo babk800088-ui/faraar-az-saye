@@ -37,6 +37,25 @@ jobs:
         run: |
           test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
           gradle --no-daemon assembleRelease bundleRelease
+      - name: Generate Cafe Bazaar BIN
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          curl -fL --retry 3 -o bundlesigner.jar https://github.com/cafebazaar/bundle-signer/releases/download/v0.1.14/bundlesigner-0.1.14.jar
+          echo "aef2c387f678558e3a4baddab9730fbdca64ef28a0e2e0245491e1088b4968f5  bundlesigner.jar" | sha256sum -c -
+          mkdir -p bazaar-bin
+          java -jar bundlesigner.jar genbin -v \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --bundle app/build/outputs/bundle/release/app-release.aab \
+            --bin bazaar-bin/ \
+            --ks app/signing/release.jks \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "pass:$KEY_PASSWORD"
+          test -n "$(find bazaar-bin -maxdepth 1 -name '*.bin' -print -quit)"
       - name: Upload signed release files
         uses: actions/upload-artifact@v4
         with:
@@ -44,8 +63,9 @@ jobs:
           path: |
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/bundle/release/app-release.aab
+            bazaar-bin/*.bin
           if-no-files-found: error
           retention-days: 14
       - name: Remove temporary signing key
         if: always()
-        run: rm -f app/signing/release.jks
+        run: rm -f app/signing/release.jks bundlesigner.jar
