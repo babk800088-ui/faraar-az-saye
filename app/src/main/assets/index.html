@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d18"><title>فرار از سایه</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#151d30;--cyan:#54e5e8;--pink:#ff557d;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#1b2945 0,#090d18 65%);color:#f4f7ff;font-family:Tahoma,Arial,sans-serif;min-height:100vh;display:flex;justify-content:center;touch-action:manipulation}
+main{width:min(100%,560px);padding:16px 14px 24px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center}.brand{font-size:22px;font-weight:900;letter-spacing:-1px}.brand span{color:var(--cyan)}.sub{font-size:11px;color:#9eabc5;margin-top:4px}
+.stats{display:flex;gap:7px}.stat{background:#172239;border:1px solid #2b3b59;border-radius:12px;padding:8px 10px;text-align:center;min-width:64px}.stat small{display:block;color:#9eabc5;font-size:10px}.stat b{font-size:16px}
+.stage{position:relative;background:#0b1220;border:1px solid #2c3d5d;border-radius:18px;padding:8px;box-shadow:0 16px 45px #0008;overflow:hidden}
+canvas{width:100%;display:block;border-radius:12px;background:#101a2b;aspect-ratio:15/11}
+.overlay{position:absolute;inset:8px;background:#050914df;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;border-radius:12px;backdrop-filter:blur(5px)}
+.overlay.hidden{display:none}.overlay h2{font-size:27px;margin:0 0 8px}.overlay p{color:#b5c1d8;line-height:1.9;font-size:13px;margin:0 0 18px}
+button{font:inherit;color:#f5f8ff;border:1px solid #344968;background:#1a2942;border-radius:12px;padding:11px 15px;cursor:pointer}button:active{transform:scale(.97)}.primary{background:linear-gradient(135deg,#20bfc7,#168b9c);border:0;color:#06151c;font-weight:900;min-width:150px}
+.toolbar{display:flex;gap:8px}.toolbar button{flex:1;font-size:12px;padding:10px 5px}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:270px;margin:0 auto;width:100%;direction:ltr}.controls button{height:54px;font-size:22px;background:#192943;border-color:#3b5478;box-shadow:inset 0 -3px #0d1728}
+.controls .empty{visibility:hidden}.hint{text-align:center;color:#8e9bb5;font-size:11px;line-height:1.8}
+footer{text-align:center;color:#667590;font-size:10px}
+</style></head>
+<body><main>
+<header><div><div class="brand">فرار از <span>سایه</span></div><div class="sub">کلید را پیدا کن؛ قبل از سایه فرار کن</div></div><div class="stats"><div class="stat"><small>مرحله</small><b id="level">۱</b></div><div class="stat"><small>رکورد</small><b id="best">۰</b></div></div></header>
+<div class="stage"><canvas id="game" width="750" height="550" aria-label="بازی فرار از سایه"></canvas><div class="overlay" id="overlay"><h2 id="ovTitle">آماده‌ای؟</h2><p id="ovText">در هزارتو حرکت کن، کلید طلایی را بردار و به در خروج برس. مراقب سایه باش؛ هر لحظه نزدیک‌تر می‌شود!</p><button class="primary" id="start">شروع بازی</button></div></div>
+<div class="toolbar"><button id="pause">Ⅱ توقف</button><button id="sound">♫ صدا: خاموش</button><button id="restart">↻ شروع مجدد</button></div>
+<div class="controls"><span class="empty"></span><button data-dir="up">▲</button><span class="empty"></span><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div>
+<div class="hint">با دکمه‌ها یا کلیدهای جهت‌دار حرکت کن. روی موبایل می‌توانی صفحه را هم به جهت دلخواه بکشی.</div><footer>یک بازی ماجراجویی مستقل</footer>
+</main>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+const W=15,H=11,CW=50,CH=50;
+const maps=[
+["###############","#S....#.......#","#.##..#.#####.#","#....##.....#.#","###......##.#.#","#...##......#.#","#.#....##.#...#","#.#.##....###.#","#...#....#....#","##....##...#..E","###############"],
+["###############","#S....#.......#","#.##..#..###..#","#......#......#","###.##...#.##.#","#...#....#....#","#.#...##...##.#","#.#.##....#...#","#...#..##...#.#","##.....#.....E#","###############"],
+["###############","#S..#.........#","#.#.#.###.###.#","#.#...#...#...#","#.###.#.###.#.#","#.....#.....#.#","###.#####.#...#","#...#.....###.#","#.#...###.....#","##......#.....E","###############"]
+];
+let map,player,shadow,key,exit,level=1,score=0,best=Number(localStorage.getItem('fzs_best')||0),running=false,paused=false,sound=false,lastMove=0,shadowTick=0,raf=0;
+$('best').textContent=best;
+function loadMap(){map=maps[(level-1)%maps.length].map(r=>r.split(''));for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(map[y][x]==='S'){player={x,y};map[y][x]='.'}if(map[y][x]==='E'){exit={x,y};map[y][x]='.'}}}
+let floors=[];for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)if(map[y][x]==='.')floors.push({x,y});key=floors[Math.floor(floors.length*.62)]||{x:W-2,y:H-2};shadow={x:W-2,y:1};if(shadow.x===player.x&&shadow.y===player.y)shadow={x:W-2,y:H-2};$('level').textContent=fa(level);draw()}
+function fa(n){return String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[+d])}
+function draw(){ctx.clearRect(0,0,750,550);ctx.fillStyle='#0d1728';ctx.fillRect(0,0,750,550);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let px=x*CW,py=y*CH;if(map[y][x]==='#'){ctx.fillStyle='#263954';ctx.fillRect(px+1,py+1,CW-2,CH-2);ctx.fillStyle='#314969';ctx.fillRect(px+5,py+5,CW-10,4)}else{ctx.fillStyle=(x+y)%2?'#111e31':'#142239';ctx.fillRect(px,py,CW,CH)}}
+ctx.strokeStyle='#20324d';ctx.lineWidth=1;for(let x=0;x<=W;x++){ctx.beginPath();ctx.moveTo(x*CW,0);ctx.lineTo(x*CW,550);ctx.stroke()}for(let y=0;y<=H;y++){ctx.beginPath();ctx.moveTo(0,y*CH);ctx.lineTo(750,y*CH);ctx.stroke()}
+if(key){ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(key.x*CW+25,key.y*CH+25,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8a5d17';ctx.fillRect(key.x*CW+23,key.y*CH+23,17,4);ctx.fillRect(key.x*CW+35,key.y*CH+23,3,10);}
+ctx.fillStyle='#39d6ca';ctx.fillRect(exit.x*CW+12,exit.y*CH+7,26,39);ctx.fillStyle='#0c5260';ctx.fillRect(exit.x*CW+17,exit.y*CH+12,16,34);ctx.fillStyle='#e7ffff';ctx.beginPath();ctx.arc(exit.x*CW+29,exit.y*CH+28,2,0,7);ctx.fill();
+let grad=ctx.createRadialGradient(shadow.x*CW+25,shadow.y*CH+25,2,shadow.x*CW+25,shadow.y*CH+25,38);grad.addColorStop(0,'#ff557dcc');grad.addColorStop(1,'#ff557d00');ctx.fillStyle=grad;ctx.beginPath();ctx.arc(shadow.x*CW+25,shadow.y*CH+25,38,0,7);ctx.fill();ctx.fillStyle='#ff557d';ctx.beginPath();ctx.arc(shadow.x*CW+25,shadow.y*CH+25,14,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(shadow.x*CW+18,shadow.y*CH+20,4,4);ctx.fillRect(shadow.x*CW+28,shadow.y*CH+20,4,4);
+ctx.fillStyle='#54e5e8';ctx.beginPath();ctx.arc(player.x*CW+25,player.y*CH+25,14,0,7);ctx.fill();ctx.fillStyle='#06313b';ctx.beginPath();ctx.arc(player.x*CW+20,player.y*CH+22,2.5,0,7);ctx.arc(player.x*CW+30,player.y*CH+22,2.5,0,7);ctx.fill();ctx.strokeStyle='#06313b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x*CW+25,player.y*CH+27,5,.2,2.9);ctx.stroke();
+}
+function beep(freq=440){if(!sound)return;try{let a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=freq;g.gain.value=.035;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.08);o.onended=()=>a.close()}catch{}}
+function buzz(){if(navigator.vibrate)navigator.vibrate(25)}
+function move(dx,dy){if(!running||paused)return;let nx=player.x+dx,ny=player.y+dy;if(map[ny]?.[nx]&&map[ny][nx]!=='#'){player={x:nx,y:ny};beep(520);buzz();if(player.x===key.x&&player.y===key.y){key=null;score+=10;beep(820)}if(player.x===exit.x&&player.y===exit.y&&key===null){win();return}draw();}}
+function chase(){let opts=[{x:shadow.x+1,y:shadow.y},{x:shadow.x-1,y:shadow.y},{x:shadow.x,y:shadow.y+1},{x:shadow.x,y:shadow.y-1}].filter(p=>map[p.y]?.[p.x]!==undefined&&map[p.y][p.x]!=='#');opts.sort((a,b)=>Math.abs(a.x-player.x)+Math.abs(a.y-player.y)-(Math.abs(b.x-player.x)+Math.abs(b.y-player.y)));if(opts.length)shadow=opts[0];if(shadow.x===player.x&&shadow.y===player.y)lose();draw()}
+function tick(t){if(!running||paused)return;if(t-shadowTick>720){shadowTick=t;chase()}raf=requestAnimationFrame(tick)}
+function start(){if(!map)loadMap();$('overlay').classList.add('hidden');running=true;paused=false;shadowTick=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(tick)}
+function show(title,msg,button){$('ovTitle').textContent=title;$('ovText').textContent=msg;$('start').textContent=button;$('overlay').classList.remove('hidden')}
+function win(){running=false;score+=25;best=Math.max(best,score);localStorage.setItem('fzs_best',best);$('best').textContent=fa(best);show('مرحله با موفقیت!','از سایه فرار کردی. آماده مرحله بعدی هستی؟','مرحله بعد');$('start').onclick=()=>{level++;loadMap();start();$('start').onclick=start};beep(900)}
+function lose(){running=false;show('سایه گرفتت!','این بار موفق نشدی. دوباره تلاش کن و مسیرت را بهتر انتخاب کن.','تلاش دوباره');$('start').onclick=()=>{level=1;score=0;loadMap();start();$('start').onclick=start};beep(130)}
+$('start').onclick=start;$('restart').onclick=()=>{level=1;score=0;loadMap();start();$('start').onclick=start};
+$('pause').onclick=()=>{if(!running)return;paused=!paused;$('pause').textContent=paused?'▶ ادامه':'Ⅱ توقف';if(paused){cancelAnimationFrame(raf);show('توقف بازی','هر وقت آماده بودی ادامه بده.','ادامه');$('start').onclick=()=>{$('overlay').classList.add('hidden');paused=false;$('pause').textContent='Ⅱ توقف';raf=requestAnimationFrame(tick)}}else{$('overlay').classList.add('hidden');raf=requestAnimationFrame(tick)}};
+$('sound').onclick=()=>{sound=!sound;$('sound').textContent=sound?'♫ صدا: روشن':'♫ صدا: خاموش';beep()};
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();({up:()=>move(0,-1),down:()=>move(0,1),left:()=>move(-1,0),right:()=>move(1,0)})[d]()})});
+document.addEventListener('keydown',e=>{let m={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]}[e.key];if(m){e.preventDefault();move(...m)}});
+let sx=0,sy=0;canvas.addEventListener('touchstart',e=>{sx=e.changedTouches[0].clientX;sy=e.changedTouches[0].clientY},{passive:true});canvas.addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))>20){if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1,0);else move(0,dy>0?1:-1)}},{passive:true});
+loadMap();
+})();</script></body></html>
